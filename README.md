@@ -25,7 +25,7 @@ The app does not copy, move, or modify wallpaper files.
 In an **X11 session**, open a terminal and run:
 
 ```sh
-git clone https://github.com/praisetux/xwallpaper-gui.git
+git clone https://github.com/8bitwise/xwallpaper-gui.git
 cd xwallpaper-gui
 ./install.sh
 ```
