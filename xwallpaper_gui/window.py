@@ -9,10 +9,7 @@ import threading
 from .constants import EXTENSIONS, MODES
 from .gtk import Gdk, GdkPixbuf, GLib, Gtk
 from .settings import load_settings, save_settings
-from .system import (
-    dwm_autostart_applies, outputs, save_dwm_autostart_command,
-    save_xinitrc_command, wallpaper_command,
-)
+from .system import outputs, restore_command, wallpaper_command
 
 
 class Window(Gtk.ApplicationWindow):
@@ -99,6 +96,21 @@ class Window(Gtk.ApplicationWindow):
         self.recursive.set_tooltip_text("Show images from folders inside the selected folder")
         self.recursive.connect("toggled", self._recursive_changed)
         sidebar.pack_start(self.recursive, False, False, 0)
+
+        restore_group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sidebar.pack_end(restore_group, False, False, 0)
+        restore_group.pack_start(self._field_label("RESTORE AT LOGIN"), False, False, 0)
+        restore_hint = Gtk.Label(
+            label="Add this line to ~/.xinitrc or your window manager's "
+                  "autostart:", xalign=0)
+        restore_hint.set_line_wrap(True)
+        restore_group.pack_start(restore_hint, False, False, 0)
+        self.restore_line = Gtk.Label(label=restore_command(), xalign=0)
+        self.restore_line.set_selectable(True)
+        self.restore_line.set_line_wrap(True)
+        self.restore_line.set_line_wrap_mode(2)  # Pango.WrapMode.WORD_CHAR
+        self.restore_line.get_style_context().add_class("monospace")
+        restore_group.pack_start(self.restore_line, False, False, 0)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         workspace.pack2(content, resize=True, shrink=False)
@@ -514,8 +526,6 @@ class Window(Gtk.ApplicationWindow):
     def _apply_worker(self, selected, folder, mode, output):
         available = outputs()
         error = None
-        persistence_errors = []
-        command = None
         if output != "All displays" and output not in available:
             error = f"Display {output} is no longer connected. Choose another display."
         else:
@@ -530,37 +540,11 @@ class Window(Gtk.ApplicationWindow):
                     error = ("Could not apply wallpaper: " +
                              (result.stderr.strip() or "unknown xwallpaper error"))
 
-        if command is not None and error is None:
-            skipped = []
-            written = 0
-            for destination, save_command, applies in (
-                ("~/.xinitrc", save_xinitrc_command, True),
-                ("DWM autostart", save_dwm_autostart_command,
-                 dwm_autostart_applies()),
-            ):
-                if not applies:
-                    continue
-                try:
-                    reason = save_command(command)
-                except OSError as caught:
-                    persistence_errors.append(f"{destination}: {caught}")
-                else:
-                    if reason:
-                        skipped.append(reason)
-                    else:
-                        written += 1
-            # Skipping one destination is routine. Skipping every one means the
-            # wallpaper will not come back after a restart, so report it.
-            if not written:
-                persistence_errors.extend(skipped)
-
         GLib.idle_add(
-            self._apply_ready, selected, folder, mode, output, available,
-            error, persistence_errors,
+            self._apply_ready, selected, folder, mode, output, available, error,
         )
 
-    def _apply_ready(self, selected, folder, mode, output, available, error,
-                     persistence_errors):
+    def _apply_ready(self, selected, folder, mode, output, available, error):
         self._replace_outputs(available, output)
         self._set_apply_busy(False)
         if error:
@@ -575,9 +559,5 @@ class Window(Gtk.ApplicationWindow):
         )
         self.remember()
         self.status.set_text(selected.name)
-        if persistence_errors:
-            self.message("Wallpaper applied, but startup could not be updated: " +
-                         "; ".join(persistence_errors))
-        else:
-            self.message("Wallpaper applied", Gtk.MessageType.INFO)
+        self.message("Wallpaper applied", Gtk.MessageType.INFO)
         return GLib.SOURCE_REMOVE

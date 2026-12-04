@@ -2,7 +2,6 @@ import json
 import os
 import struct
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -91,119 +90,6 @@ class WallpaperTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.wallpaper_command("/tmp/wallpaper.png", "focus", "All displays")
 
-    def test_xinitrc_command_is_added_without_changing_existing_content(self):
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            xinitrc.write_text("#!/bin/sh\nexec openbox-session\n", encoding="utf-8")
-            app.save_xinitrc_command(
-                ["xwallpaper", "--zoom", "/tmp/a wallpaper.png"], xinitrc
-            )
-            self.assertEqual(xinitrc.read_text(encoding="utf-8"),
-                "#!/bin/sh\n\n"
-                "# BEGIN xwallpaper-gui wallpaper\n"
-                "xwallpaper --zoom '/tmp/a wallpaper.png'\n"
-                "# END xwallpaper-gui wallpaper\n\n"
-                "exec openbox-session\n")
-
-    def test_xinitrc_command_is_replaced_instead_of_duplicated(self):
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            xinitrc.write_text("#!/bin/sh\nexec openbox-session\n", encoding="utf-8")
-            app.save_xinitrc_command(["xwallpaper", "--zoom", "old.png"], xinitrc)
-            app.save_xinitrc_command(["xwallpaper", "--tile", "new.png"], xinitrc)
-            contents = xinitrc.read_text(encoding="utf-8")
-            self.assertNotIn("old.png", contents)
-            self.assertEqual(contents.count("# BEGIN xwallpaper-gui wallpaper"), 1)
-            self.assertIn("xwallpaper --tile new.png", contents)
-
-    def test_xinitrc_is_not_created_when_the_user_does_not_have_one(self):
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            reason = app.save_xinitrc_command(
-                ["xwallpaper", "--zoom", "wall.png"], xinitrc)
-            self.assertIn("does not exist", reason)
-            self.assertFalse(xinitrc.exists())
-
-    def test_a_sessionless_xinitrc_is_left_alone(self):
-        """An xinitrc holding only our block would start no window manager."""
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            original = ("# BEGIN xwallpaper-gui wallpaper\n"
-                        "xwallpaper --zoom old.png\n"
-                        "# END xwallpaper-gui wallpaper\n")
-            xinitrc.write_text(original, encoding="utf-8")
-            reason = app.save_xinitrc_command(
-                ["xwallpaper", "--tile", "new.png"], xinitrc)
-            self.assertIn("starts no desktop session", reason)
-            self.assertEqual(xinitrc.read_text(encoding="utf-8"), original)
-
-    def test_a_real_xinitrc_is_still_updated(self):
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            xinitrc.write_text("#!/bin/sh\nexec dwm\n", encoding="utf-8")
-            self.assertIsNone(app.save_xinitrc_command(
-                ["xwallpaper", "--zoom", "wall.png"], xinitrc))
-            self.assertIn("xwallpaper --zoom wall.png",
-                          xinitrc.read_text(encoding="utf-8"))
-
-    def test_xinitrc_command_is_not_inserted_inside_a_conditional(self):
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            xinitrc.write_text(
-                "#!/bin/sh\nif false; then\n    exec unused-session\nfi\n"
-                "exec openbox-session\n",
-                encoding="utf-8",
-            )
-            app.save_xinitrc_command(
-                ["xwallpaper", "--zoom", "wall.png"], xinitrc
-            )
-            contents = xinitrc.read_text(encoding="utf-8")
-            self.assertLess(contents.index("xwallpaper --zoom"),
-                            contents.index("if false; then"))
-
-    def test_xinitrc_command_runs_even_when_an_early_exec_branch_is_false(self):
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            xinitrc.write_text(
-                "#!/bin/sh\nif false; then\n    exec unused-session\nfi\n"
-                "printf normal-session\n",
-                encoding="utf-8",
-            )
-            app.save_xinitrc_command(["printf", "wallpaper-started"], xinitrc)
-            result = subprocess.run(
-                ["sh", str(xinitrc)], capture_output=True, text=True, check=True
-            )
-            self.assertEqual(result.stdout, "wallpaper-startednormal-session")
-
-    def test_dwm_autostart_is_created_and_made_executable(self):
-        with tempfile.TemporaryDirectory() as directory:
-            autostart = Path(directory) / "dwm" / "autostart.sh"
-            app.save_dwm_autostart_command(
-                ["xwallpaper", "--zoom", "/tmp/a wallpaper.png"], autostart
-            )
-            self.assertEqual(autostart.read_text(encoding="utf-8"),
-                "#!/bin/sh\n\n"
-                "# BEGIN xwallpaper-gui wallpaper\n"
-                "xwallpaper --zoom '/tmp/a wallpaper.png'\n"
-                "# END xwallpaper-gui wallpaper\n")
-            self.assertTrue(autostart.stat().st_mode & 0o100)
-
-    def test_dwm_autostart_preserves_existing_commands_and_replaces_ours(self):
-        with tempfile.TemporaryDirectory() as directory:
-            autostart = Path(directory) / "autostart.sh"
-            autostart.write_text("#!/bin/sh\npicom &\n", encoding="utf-8")
-            app.save_dwm_autostart_command(
-                ["xwallpaper", "--zoom", "old.png"], autostart
-            )
-            app.save_dwm_autostart_command(
-                ["xwallpaper", "--tile", "new.png"], autostart
-            )
-            contents = autostart.read_text(encoding="utf-8")
-            self.assertIn("picom &", contents)
-            self.assertNotIn("old.png", contents)
-            self.assertEqual(contents.count("# BEGIN xwallpaper-gui wallpaper"), 1)
-            self.assertIn("xwallpaper --tile new.png", contents)
-
     def test_folder_scan_filters_and_sorts(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -226,28 +112,6 @@ class WallpaperTests(unittest.TestCase):
                 {path.relative_to(folder).as_posix() for path in paths},
                 {"top.png", "nested/inside.jpg"},
             )
-
-    def test_repeated_xinitrc_updates_do_not_accumulate_blank_lines(self):
-        with tempfile.TemporaryDirectory() as directory:
-            xinitrc = Path(directory) / ".xinitrc"
-            xinitrc.write_text("#!/bin/sh\nexec openbox-session\n", encoding="utf-8")
-            app.save_xinitrc_command(["xwallpaper", "--zoom", "one.png"], xinitrc)
-            first = xinitrc.read_text(encoding="utf-8")
-            for name in ("two.png", "three.png", "four.png"):
-                app.save_xinitrc_command(["xwallpaper", "--zoom", name], xinitrc)
-            self.assertEqual(xinitrc.read_text(encoding="utf-8"),
-                             first.replace("one.png", "four.png"))
-
-    def test_repeated_dwm_updates_do_not_accumulate_blank_lines(self):
-        with tempfile.TemporaryDirectory() as directory:
-            autostart = Path(directory) / "autostart.sh"
-            autostart.write_text("#!/bin/sh\npicom &\n", encoding="utf-8")
-            app.save_dwm_autostart_command(["xwallpaper", "--zoom", "one.png"], autostart)
-            first = autostart.read_text(encoding="utf-8")
-            for name in ("two.png", "three.png"):
-                app.save_dwm_autostart_command(["xwallpaper", "--zoom", name], autostart)
-            self.assertEqual(autostart.read_text(encoding="utf-8"),
-                             first.replace("one.png", "three.png"))
 
     def test_folder_status_does_not_expose_the_absolute_path(self):
         window = mock.Mock(folder=Path("/private/location/Pictures"))
@@ -413,29 +277,26 @@ class WindowControlTests(unittest.TestCase):
                 "zoom", "DP-9",
             )
         run.assert_not_called()
-        self.assertIn("no longer connected", idle_add.call_args.args[-2])
+        self.assertIn("no longer connected", idle_add.call_args.args[-1])
 
-    def test_successful_apply_worker_runs_command_and_updates_startup(self):
+    def test_successful_apply_worker_runs_command_without_touching_startup_files(self):
         window = self._apply_window("All displays")
-        with mock.patch.object(window_module, "outputs", return_value=["DP-1"]), \
-                mock.patch.object(window_module, "dwm_autostart_applies",
-                                  return_value=True), \
+        with tempfile.TemporaryDirectory() as home, \
+                mock.patch.object(window_module, "outputs", return_value=["DP-1"]), \
                 mock.patch.object(window_module.subprocess, "run") as run, \
-                mock.patch.object(window_module, "save_xinitrc_command") as xinitrc, \
-                mock.patch.object(window_module, "save_dwm_autostart_command") as autostart, \
-                mock.patch.object(window_module.GLib, "idle_add") as idle_add:
+                mock.patch.object(window_module.GLib, "idle_add") as idle_add, \
+                mock.patch.dict(os.environ, {"HOME": home}):
             run.return_value.returncode = 0
             app.Window._apply_worker(
                 window, Path("/pictures/wall.png"), Path("/pictures"),
                 "zoom", "All displays",
             )
+            self.assertEqual(list(Path(home).iterdir()), [])
         run.assert_called_once_with(
             ["xwallpaper", "--zoom", "/pictures/wall.png"],
             capture_output=True, text=True, timeout=10,
         )
-        xinitrc.assert_called_once()
-        autostart.assert_called_once()
-        idle_add.assert_called_once()
+        self.assertIsNone(idle_add.call_args.args[-1])
 
     def test_apply_completion_records_last_applied_options(self):
         window = self._apply_window("DP-1")
@@ -443,7 +304,7 @@ class WindowControlTests(unittest.TestCase):
         window._set_apply_busy = mock.Mock()
         result = app.Window._apply_ready(
             window, Path("/pictures/wall.png"), Path("/pictures"), "zoom",
-            "DP-1", ["DP-1"], None, [],
+            "DP-1", ["DP-1"], None,
         )
         self.assertEqual(window.settings["last_mode"], "zoom")
         self.assertEqual(window.settings["last_output"], "DP-1")
@@ -451,61 +312,24 @@ class WindowControlTests(unittest.TestCase):
         self.assertEqual(result, window_module.GLib.SOURCE_REMOVE)
 
 
-class StartupTargetTests(unittest.TestCase):
-    def test_dwm_autostart_is_skipped_without_dwm(self):
-        with tempfile.TemporaryDirectory() as directory, \
-                mock.patch.object(system.shutil, "which", return_value=None), \
-                mock.patch.dict(os.environ, {"XDG_DATA_HOME": directory}):
-            self.assertFalse(app.dwm_autostart_applies())
+class RestoreCommandTests(unittest.TestCase):
+    def test_restore_line_uses_the_absolute_launcher_path(self):
+        with mock.patch.object(system.shutil, "which",
+                               return_value="/home/me/.local/bin/xwallpaper-gui"):
+            self.assertEqual(app.restore_command(),
+                             "/home/me/.local/bin/xwallpaper-gui --restore")
 
-    def test_dwm_autostart_applies_when_dwm_is_installed(self):
-        with tempfile.TemporaryDirectory() as directory, \
-                mock.patch.object(system.shutil, "which",
-                                  return_value="/usr/bin/dwm"), \
-                mock.patch.dict(os.environ, {"XDG_DATA_HOME": directory}):
-            self.assertTrue(app.dwm_autostart_applies())
+    def test_restore_line_quotes_a_launcher_path_with_spaces(self):
+        with mock.patch.object(system.shutil, "which",
+                               return_value="/opt/my apps/xwallpaper-gui"):
+            self.assertEqual(app.restore_command(),
+                             "'/opt/my apps/xwallpaper-gui' --restore")
 
-    def test_dwm_autostart_applies_when_the_script_already_exists(self):
-        with tempfile.TemporaryDirectory() as directory, \
-                mock.patch.object(system.shutil, "which", return_value=None), \
-                mock.patch.dict(os.environ, {"XDG_DATA_HOME": directory}):
-            script = Path(directory) / "dwm" / "autostart.sh"
-            script.parent.mkdir(parents=True)
-            script.write_text("#!/bin/sh\n", encoding="utf-8")
-            self.assertTrue(app.dwm_autostart_applies())
-
-    def test_apply_reports_when_no_startup_file_could_be_updated(self):
-        window = mock.Mock(selected=Path("/pictures/wall.png"),
-                           folder=Path("/pictures"), settings={}, applying=False)
-        with mock.patch.object(window_module, "outputs", return_value=["DP-1"]), \
-                mock.patch.object(window_module, "dwm_autostart_applies",
-                                  return_value=False), \
-                mock.patch.object(window_module, "save_xinitrc_command",
-                                  return_value="no xinitrc here"), \
-                mock.patch.object(window_module.subprocess, "run") as run, \
-                mock.patch.object(window_module.GLib, "idle_add") as idle_add:
-            run.return_value.returncode = 0
-            app.Window._apply_worker(
-                window, Path("/pictures/wall.png"), Path("/pictures"),
-                "zoom", "All displays")
-        self.assertIsNone(idle_add.call_args.args[-2])
-        self.assertEqual(idle_add.call_args.args[-1], ["no xinitrc here"])
-
-    def test_apply_stays_quiet_when_one_destination_succeeds(self):
-        window = mock.Mock(selected=Path("/pictures/wall.png"),
-                           folder=Path("/pictures"), settings={}, applying=False)
-        with mock.patch.object(window_module, "outputs", return_value=["DP-1"]), \
-                mock.patch.object(window_module, "dwm_autostart_applies",
-                                  return_value=False), \
-                mock.patch.object(window_module, "save_xinitrc_command",
-                                  return_value=None), \
-                mock.patch.object(window_module.subprocess, "run") as run, \
-                mock.patch.object(window_module.GLib, "idle_add") as idle_add:
-            run.return_value.returncode = 0
-            app.Window._apply_worker(
-                window, Path("/pictures/wall.png"), Path("/pictures"),
-                "zoom", "All displays")
-        self.assertEqual(idle_add.call_args.args[-1], [])
+    def test_restore_line_falls_back_to_the_running_launcher(self):
+        with mock.patch.object(system.shutil, "which", return_value=None), \
+                mock.patch.object(system.sys, "argv", ["/src/xwallpaper-gui"]):
+            self.assertEqual(app.restore_command(),
+                             "/src/xwallpaper-gui --restore")
 
 
 class ScanErrorTests(unittest.TestCase):
