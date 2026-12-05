@@ -2,13 +2,17 @@
 
 from .cli import main, restore
 from .constants import APP_ID, EXTENSIONS, MODES
-from .settings import load_settings, save_settings, settings_path
-from .system import outputs, restore_command, wallpaper_command
+from .settings import (
+    load_restore_record, load_settings, restore_record_path, save_restore_record,
+    save_settings, settings_path,
+)
+from .system import boot_time, outputs, restore_command, wallpaper_command
 
 __all__ = [
-    "APP_ID", "EXTENSIONS", "MODES", "Application", "Window", "load_settings",
-    "main", "outputs", "restore", "restore_command", "save_settings",
-    "settings_path", "wallpaper_command",
+    "APP_ID", "EXTENSIONS", "MODES", "Application", "Window", "boot_time",
+    "load_restore_record", "load_settings", "main", "outputs", "restore",
+    "restore_command", "restore_record_path", "save_restore_record",
+    "save_settings", "settings_path", "wallpaper_command",
 ]
 
 

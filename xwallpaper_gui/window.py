@@ -1,5 +1,6 @@
 """Main GTK window and wallpaper gallery."""
 
+from datetime import datetime
 import os
 from pathlib import Path
 import shutil
@@ -8,8 +9,8 @@ import threading
 
 from .constants import EXTENSIONS, MODES
 from .gtk import Gdk, GdkPixbuf, GLib, Gtk, Pango
-from .settings import load_settings, save_settings
-from .system import outputs, restore_command, wallpaper_command
+from .settings import load_restore_record, load_settings, save_settings
+from .system import boot_time, outputs, restore_command, wallpaper_command
 
 
 class Window(Gtk.ApplicationWindow):
@@ -112,6 +113,16 @@ class Window(Gtk.ApplicationWindow):
         self.restore_line.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.restore_line.get_style_context().add_class("monospace")
         restore_group.pack_start(self.restore_line, False, False, 0)
+        copy_button = Gtk.Button(label="Copy", halign=Gtk.Align.START)
+        copy_button.set_tooltip_text("Copy the restore line")
+        copy_button.connect("clicked", self._copy_restore_line)
+        restore_group.pack_start(copy_button, False, False, 0)
+        self.restore_status = Gtk.Label(
+            label=self._restore_status(load_restore_record(), boot_time()),
+            xalign=0)
+        self.restore_status.set_line_wrap(True)
+        self.restore_status.get_style_context().add_class("status-label")
+        restore_group.pack_start(self.restore_status, False, False, 0)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         workspace.pack2(content, resize=True, shrink=False)
@@ -245,6 +256,31 @@ class Window(Gtk.ApplicationWindow):
             Gdk.Screen.get_default(), provider,
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )
+
+    @staticmethod
+    def _restore_status(record, booted):
+        """Say whether the restore line has run, from the record it leaves."""
+        if record is None:
+            return "Not run yet. Add the line, then log out and back in."
+        ran, error = record
+        if booted is not None and ran < booted:
+            return ("Has not run since this computer started. Check that the "
+                    "line is in a file your session runs.")
+        when = datetime.fromtimestamp(ran).strftime("%a %-d %b at %H:%M")
+        if error:
+            return f"The restore on {when} failed: {error}"
+        return f"Last restored {when}."
+
+    def _copy_restore_line(self, button):
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(
+            self.restore_line.get_text(), -1)
+        button.set_label("Copied")
+        GLib.timeout_add_seconds(2, self._reset_copy_button, button)
+
+    @staticmethod
+    def _reset_copy_button(button):
+        button.set_label("Copy")
+        return GLib.SOURCE_REMOVE
 
     def _startup(self):
         if self.dependency_warning:
