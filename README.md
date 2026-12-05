@@ -96,6 +96,11 @@ its sidebar:
 | i3 | `exec --no-startup-id /home/you/.local/bin/xwallpaper-gui --restore` in `~/.config/i3/config` |
 | Display manager (LightDM, SDDM, …) | `~/.xprofile`, or `~/.xsessionrc` on Debian and Devuan |
 
+Use **Copy** to put the line on the clipboard. After your next login, the app
+shows under the line when the restore last ran, or that it has not run since
+the computer started, which means the line is in a file your session doesn't
+run.
+
 `--restore` applies the last wallpaper you applied, with its layout and display,
 so the line never needs changing when you pick a new wallpaper. Use the full
 path: `~/.local/bin` is often not on `PATH` while startup scripts run.

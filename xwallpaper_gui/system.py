@@ -37,6 +37,18 @@ def wallpaper_command(image, mode, output):
     return command + [f"--{mode}", str(image)]
 
 
+def boot_time(path="/proc/stat"):
+    """When the computer started, as a Unix time, or None if unknown."""
+    try:
+        with open(path, encoding="ascii") as stat:
+            for line in stat:
+                if line.startswith("btime "):
+                    return int(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def restore_command():
     """The line a user adds to their session startup to restore the wallpaper.
 
