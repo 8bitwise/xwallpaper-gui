@@ -3,6 +3,8 @@
 A lightweight Python/GTK wallpaper browser for Linux. Choose a folder, browse
 its images in a thumbnail gallery, and apply one using `xwallpaper`.
 
+[Source on GitHub](https://github.com/8bitwise/xwallpaper-gui)
+
 ![XWallpaper GUI browsing and applying a desktop wallpaper](screenshots/xwallpaper-gui.png)
 
 ## Features
@@ -24,7 +26,7 @@ The app does not copy, move, or modify wallpaper files.
 In an **X11 session**, open a terminal and run:
 
 ```sh
-git clone https://github.com/praisetux/xwallpaper-gui.git
+git clone https://github.com/8bitwise/xwallpaper-gui.git
 cd xwallpaper-gui
 ./install.sh
 ```
@@ -37,8 +39,8 @@ systems; this step may ask for your administrator password.
 When you see **Ready!**, open **XWallpaper GUI** from your application menu,
 or use the launch command printed by the installer.
 
-If you don't have Git, download the repository using GitHub's **Code → Download
-ZIP**, extract it, and run `./install.sh` from the extracted folder.
+If you don't have Git, [download the source ZIP](https://github.com/8bitwise/xwallpaper-gui/archive/HEAD.zip),
+extract it, and run `./install.sh` from the extracted folder.
 
 ### Troubleshooting
 
