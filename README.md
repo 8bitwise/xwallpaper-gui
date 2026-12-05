@@ -5,8 +5,6 @@ its images in a thumbnail gallery, and apply one using `xwallpaper`.
 
 [Source on GitHub](https://github.com/8bitwise/xwallpaper-gui)
 
-![XWallpaper GUI browsing and applying a desktop wallpaper](screenshots/xwallpaper-gui.png)
-
 ## Features
 
 - Remembers the chosen wallpaper folder.
