@@ -3,6 +3,8 @@
 A lightweight Python/GTK wallpaper browser for Linux. Choose a folder, browse
 its images in a thumbnail gallery, and apply one using `xwallpaper`.
 
+[Source on GitHub](https://github.com/8bitwise/xwallpaper-gui)
+
 ## Features
 
 - Remembers the chosen wallpaper folder.
@@ -12,11 +14,8 @@ its images in a thumbnail gallery, and apply one using `xwallpaper`.
 - Supports all displays or one display detected through `xrandr`.
 - Offers zoom, maximize, stretch, centre, and tile layouts.
 - Saves the last wallpaper, layout, display, and folder.
-- Adds the selected `xwallpaper` command to an existing `~/.xinitrc` so it is
-  restored when an X11 session is started with `startx`.
-- Adds the command to DWM's per-user autostart script, including when DWM is
-  passed directly to `startx` and `~/.xinitrc` is bypassed.
-- Supports non-interactive restoration with `--restore` for other startup systems.
+- Restores the last wallpaper at login with one line, `xwallpaper-gui --restore`,
+  that works with any window manager or login method.
 
 The app does not copy, move, or modify wallpaper files.
 
@@ -38,8 +37,8 @@ systems; this step may ask for your administrator password.
 When you see **Ready!**, open **XWallpaper GUI** from your application menu,
 or use the launch command printed by the installer.
 
-If you don't have Git, download the repository using GitHub's **Code → Download
-ZIP**, extract it, and run `./install.sh` from the extracted folder.
+If you don't have Git, [download the source ZIP](https://github.com/8bitwise/xwallpaper-gui/archive/HEAD.zip),
+extract it, and run `./install.sh` from the extracted folder.
 
 ### Troubleshooting
 
@@ -80,23 +79,32 @@ To remove the executable and menu entry:
 
 Uninstalling keeps saved wallpaper preferences.
 
-Each successful Apply updates a marked block when `~/.xinitrc` already exists.
-Existing content is preserved and repeated changes replace that block rather
-than adding duplicate commands. The app deliberately does not create this file:
-a wallpaper-only `~/.xinitrc` would override the system startup script and leave
-`startx` without a desktop session to launch.
+## Keeping the wallpaper after a restart
 
-The same marked block is written to
-`$XDG_DATA_HOME/dwm/autostart.sh` (normally
-`~/.local/share/dwm/autostart.sh`) and the script is made executable. This is
-used by DWM even when it is launched as an explicit `startx` client.
-
-Desktop environments that do not read `~/.xinitrc` can instead run this command
-from their own startup configuration:
+Add this line once to whatever your session runs at login. The app shows the
+exact line, with the full path for your install, under **Restore at login** in
+its sidebar:
 
 ```sh
-/absolute/path/to/xwallpaper-gui --restore
+/home/you/.local/bin/xwallpaper-gui --restore
 ```
+
+| Setup | Where the line goes |
+| --- | --- |
+| `startx` | `~/.xinitrc`, before the final `exec` line |
+| DWM with the autostart patch | `~/.local/share/dwm/autostart.sh` |
+| i3 | `exec --no-startup-id /home/you/.local/bin/xwallpaper-gui --restore` in `~/.config/i3/config` |
+| Display manager (LightDM, SDDM, …) | `~/.xprofile`, or `~/.xsessionrc` on Debian and Devuan |
+
+`--restore` applies the last wallpaper you applied, with its layout and display,
+so the line never needs changing when you pick a new wallpaper. Use the full
+path: `~/.local/bin` is often not on `PATH` while startup scripts run.
+
+The app never edits startup files itself. Earlier versions added a block marked
+`# BEGIN xwallpaper-gui wallpaper` to `~/.xinitrc` and DWM's `autostart.sh`.
+Delete those blocks when you add the restore line: each holds a fixed command
+for an old wallpaper, and DWM runs `autostart.sh` after `~/.xinitrc`, so a
+leftover block there brings the old wallpaper back at every login.
 
 Settings are stored in
 `$XDG_CONFIG_HOME/xwallpaper-gui/settings.json`, or
