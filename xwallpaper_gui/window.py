@@ -101,8 +101,9 @@ class Window(Gtk.ApplicationWindow):
         sidebar.pack_end(restore_group, False, False, 0)
         restore_group.pack_start(self._field_label("RESTORE AT LOGIN"), False, False, 0)
         restore_hint = Gtk.Label(
-            label="Add this line to ~/.xinitrc or your window manager's "
-                  "autostart:", xalign=0)
+            label="Add this line to ~/.xinitrc, your window manager's "
+                  "autostart, or ~/.xsessionrc / ~/.xprofile for "
+                  "display-manager logins:", xalign=0)
         restore_hint.set_line_wrap(True)
         restore_group.pack_start(restore_hint, False, False, 0)
         self.restore_line = Gtk.Label(label=restore_command(), xalign=0)
@@ -366,9 +367,18 @@ class Window(Gtk.ApplicationWindow):
                 found.extend(folder.iterdir())
         except OSError as error:
             return [], str(error)
-        paths = sorted((path for path in found
-                        if path.suffix.lower() in EXTENSIONS and path.is_file()),
-                       key=lambda path: str(path).casefold())
+        paths = []
+        for path in found:
+            if path.suffix.lower() not in EXTENSIONS:
+                continue
+            # A folder that can be listed but not searched lists its files,
+            # then stat raises PermissionError for each of them.
+            try:
+                if path.is_file():
+                    paths.append(path)
+            except OSError as error:
+                unreadable.append(error)
+        paths.sort(key=lambda path: str(path).casefold())
         if not unreadable:
             return paths, None
         reason = str(unreadable[0])

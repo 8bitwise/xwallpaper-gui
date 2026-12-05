@@ -350,6 +350,22 @@ class ScanErrorTests(unittest.TestCase):
             self.assertIsNotNone(error)
             self.assertIn("Permission denied", error)
 
+    @unittest.skipIf(os.geteuid() == 0, "root ignores directory permissions")
+    def test_a_listable_but_unsearchable_subfolder_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "top.png").touch()
+            locked = folder / "locked"
+            locked.mkdir()
+            (locked / "hidden.png").touch()
+            locked.chmod(0o644)
+            try:
+                paths, error = app.Window._find_paths(folder, True)
+            finally:
+                locked.chmod(0o755)
+            self.assertEqual([path.name for path in paths], ["top.png"])
+            self.assertIn("Permission denied", error)
+
     def test_a_readable_recursive_scan_reports_no_error(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

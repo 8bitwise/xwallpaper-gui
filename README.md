@@ -101,8 +101,10 @@ so the line never needs changing when you pick a new wallpaper. Use the full
 path: `~/.local/bin` is often not on `PATH` while startup scripts run.
 
 The app never edits startup files itself. Earlier versions added a block marked
-`# BEGIN xwallpaper-gui wallpaper` to `~/.xinitrc` and DWM's `autostart.sh`;
-you can delete those blocks once the restore line is in place.
+`# BEGIN xwallpaper-gui wallpaper` to `~/.xinitrc` and DWM's `autostart.sh`.
+Delete those blocks when you add the restore line: each holds a fixed command
+for an old wallpaper, and DWM runs `autostart.sh` after `~/.xinitrc`, so a
+leftover block there brings the old wallpaper back at every login.
 
 Settings are stored in
 `$XDG_CONFIG_HOME/xwallpaper-gui/settings.json`, or
