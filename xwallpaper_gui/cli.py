@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import sys
 
-from .application import Application
 from .settings import load_settings
 from .system import outputs, wallpaper_command
 
@@ -52,4 +51,8 @@ def main(argv=None):
         help="apply the last wallpaper without opening the GUI",
     )
     args = parser.parse_args(argv)
-    return restore() if args.restore else Application().run([])
+    if args.restore:
+        return restore()
+    # Imported here so --restore at login never loads or initializes GTK.
+    from .application import Application
+    return Application().run([])

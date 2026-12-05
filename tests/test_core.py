@@ -1,6 +1,8 @@
 import json
 import os
 import struct
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -176,6 +178,21 @@ class WallpaperTests(unittest.TestCase):
                 ["xwallpaper", "--output", "DP-1", "--zoom", image.name],
                 timeout=10,
             )
+
+    def test_restore_does_not_load_gtk(self):
+        # A fresh interpreter: this test process has already imported GTK.
+        code = ("import sys; from xwallpaper_gui import main; "
+                "main(['--restore']); print('gi' in sys.modules)")
+        with tempfile.TemporaryDirectory() as config:
+            environment = {key: value for key, value in os.environ.items()
+                           if key != "DISPLAY"}
+            environment["XDG_CONFIG_HOME"] = config
+            result = subprocess.run(
+                [sys.executable, "-c", code], capture_output=True, text=True,
+                cwd=Path(__file__).resolve().parent.parent, env=environment,
+                timeout=30,
+            )
+        self.assertEqual(result.stdout.strip(), "False", result.stderr)
 
 
 class WindowControlTests(unittest.TestCase):

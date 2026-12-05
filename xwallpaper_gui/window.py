@@ -7,7 +7,7 @@ import subprocess
 import threading
 
 from .constants import EXTENSIONS, MODES
-from .gtk import Gdk, GdkPixbuf, GLib, Gtk
+from .gtk import Gdk, GdkPixbuf, GLib, Gtk, Pango
 from .settings import load_settings, save_settings
 from .system import outputs, restore_command, wallpaper_command
 
@@ -109,7 +109,7 @@ class Window(Gtk.ApplicationWindow):
         self.restore_line = Gtk.Label(label=restore_command(), xalign=0)
         self.restore_line.set_selectable(True)
         self.restore_line.set_line_wrap(True)
-        self.restore_line.set_line_wrap_mode(2)  # Pango.WrapMode.WORD_CHAR
+        self.restore_line.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.restore_line.get_style_context().add_class("monospace")
         restore_group.pack_start(self.restore_line, False, False, 0)
 
@@ -150,7 +150,7 @@ class Window(Gtk.ApplicationWindow):
         content.pack_end(bar, False, False, 0)
         self.status = Gtk.Label(label="No folder selected", xalign=0)
         self.status.get_style_context().add_class("status-label")
-        self.status.set_ellipsize(3)
+        self.status.set_ellipsize(Pango.EllipsizeMode.END)
         bar.pack_start(self.status)
         self.apply_button = Gtk.Button(label="Apply", sensitive=False)
         self.apply_button.set_tooltip_text("Apply the selected wallpaper")
@@ -472,7 +472,8 @@ class Window(Gtk.ApplicationWindow):
             image.set_size_request(200, 125)
             image.get_style_context().add_class("tile-image")
             tile.pack_start(image, False, False, 0)
-            label = Gtk.Label(label=path.name, ellipsize=3, max_width_chars=22)
+            label = Gtk.Label(label=path.name, ellipsize=Pango.EllipsizeMode.END,
+                              max_width_chars=22)
             label.get_style_context().add_class("tile-name")
             label.set_tooltip_text(str(path))
             tile.pack_start(label, False, False, 0)
