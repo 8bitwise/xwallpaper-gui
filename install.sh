@@ -100,6 +100,9 @@ install_app() {
     check_dependencies
 
     printf 'Installing XWallpaper GUI...\n'
+    # Start from an empty package so modules removed from the source do not
+    # linger in the installed copy.
+    rm -rf "$APP_DATA_DIR/xwallpaper_gui"
     install -d "$BIN_DIR" "$APPLICATIONS_DIR" "$APP_DATA_DIR/xwallpaper_gui"
     install -m 755 "$SCRIPT_DIR/xwallpaper-gui" "$INSTALL_PATH"
     for module in "$SCRIPT_DIR"/xwallpaper_gui/*.py; do
