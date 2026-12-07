@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import threading
 
@@ -101,9 +102,10 @@ class Window(Gtk.ApplicationWindow):
         sidebar.pack_end(restore_group, False, False, 0)
         restore_group.pack_start(self._field_label("RESTORE AT LOGIN"), False, False, 0)
         restore_hint = Gtk.Label(
-            label="Add this line to ~/.xinitrc, your window manager's "
-                  "autostart, or ~/.xsessionrc / ~/.xprofile for "
-                  "display-manager logins:", xalign=0)
+            label="Add this line to ~/.xinitrc or your window manager's "
+                  "autostart. In ~/.xsessionrc or ~/.xprofile, end it with "
+                  "|| true so a failed restore cannot stop the login:",
+            xalign=0)
         restore_hint.set_line_wrap(True)
         restore_group.pack_start(restore_hint, False, False, 0)
         self.restore_line = Gtk.Label(label=restore_command(), xalign=0)
@@ -261,9 +263,8 @@ class Window(Gtk.ApplicationWindow):
     def _restore_controls(self):
         self._updating_controls = True
         try:
-            mode = self.settings.get("mode", "zoom")
-            self.mode.set_active_id(
-                mode if mode in {item[0] for item in MODES} else "zoom")
+            # load_settings has already discarded unknown layouts.
+            self.mode.set_active_id(self.settings.get("mode", "zoom"))
             self.recursive.set_active(bool(self.settings.get("recursive")))
         finally:
             self._updating_controls = False
@@ -372,10 +373,13 @@ class Window(Gtk.ApplicationWindow):
             if path.suffix.lower() not in EXTENSIONS:
                 continue
             # A folder that can be listed but not searched lists its files,
-            # then stat raises PermissionError for each of them.
+            # then stat raises PermissionError for each of them. Path.is_file()
+            # hides that error since Python 3.14, so stat directly.
             try:
-                if path.is_file():
+                if stat.S_ISREG(path.stat().st_mode):
                     paths.append(path)
+            except FileNotFoundError:
+                continue  # a broken symlink, or removed during the scan
             except OSError as error:
                 unreadable.append(error)
         paths.sort(key=lambda path: str(path).casefold())

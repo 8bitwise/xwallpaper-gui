@@ -13,7 +13,10 @@ from .system import outputs, wallpaper_command
 
 def restore():
     settings = load_settings()
-    image = Path(settings.get("last_wallpaper", ""))
+    if not settings.get("last_wallpaper"):
+        print("no wallpaper has been applied yet", file=sys.stderr)
+        return 1
+    image = Path(settings["last_wallpaper"])
     if not shutil.which("xwallpaper"):
         print("xwallpaper is not installed", file=sys.stderr)
         return 1

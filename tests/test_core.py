@@ -143,6 +143,15 @@ class WallpaperTests(unittest.TestCase):
             self.assertEqual(app.restore(), 1)
             run.assert_not_called()
 
+    def test_restore_explains_when_nothing_was_applied_yet(self):
+        with mock.patch.object(cli, "load_settings", return_value={}), \
+                mock.patch.object(cli.subprocess, "run") as run, \
+                mock.patch("sys.stderr") as stderr:
+            self.assertEqual(app.restore(), 1)
+            run.assert_not_called()
+        written = "".join(call.args[0] for call in stderr.write.call_args_list)
+        self.assertIn("no wallpaper has been applied yet", written)
+
     def test_restore_applies_a_valid_saved_wallpaper(self):
         with tempfile.NamedTemporaryFile(suffix=".png") as image, \
                 mock.patch.object(cli, "load_settings", return_value={
@@ -382,6 +391,15 @@ class ScanErrorTests(unittest.TestCase):
                 locked.chmod(0o755)
             self.assertEqual([path.name for path in paths], ["top.png"])
             self.assertIn("Permission denied", error)
+
+    def test_a_broken_symlink_is_skipped_without_an_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "real.png").touch()
+            (folder / "dangling.png").symlink_to(folder / "missing.png")
+            paths, error = app.Window._find_paths(folder, False)
+            self.assertEqual([path.name for path in paths], ["real.png"])
+            self.assertIsNone(error)
 
     def test_a_readable_recursive_scan_reports_no_error(self):
         with tempfile.TemporaryDirectory() as directory:
