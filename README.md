@@ -100,6 +100,18 @@ its sidebar:
 so the line never needs changing when you pick a new wallpaper. Use the full
 path: `~/.local/bin` is often not on `PATH` while startup scripts run.
 
+In `~/.xsessionrc` or `~/.xprofile`, end the line with `|| true`:
+
+```sh
+/home/you/.local/bin/xwallpaper-gui --restore || true
+```
+
+These files are sourced by the login script rather than run on their own, and
+Debian's `/etc/X11/Xsession` stops at the first failing command (`set -e`). If
+the saved wallpaper has been deleted or its display unplugged, `--restore`
+exits with an error, and without `|| true` that ends the login before the
+desktop starts.
+
 The app never edits startup files itself. Earlier versions added a block marked
 `# BEGIN xwallpaper-gui wallpaper` to `~/.xinitrc` and DWM's `autostart.sh`.
 Delete those blocks when you add the restore line: each holds a fixed command
