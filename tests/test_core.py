@@ -1,3 +1,4 @@
+from datetime import datetime
 import json
 import os
 import struct
@@ -5,12 +6,22 @@ import subprocess
 import sys
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest import mock
 
 
 import xwallpaper_gui as app
 from xwallpaper_gui import cli, system, window as window_module
+
+
+def setUpModule():
+    # --restore records each run; keep test runs out of the real state file.
+    state = tempfile.TemporaryDirectory()
+    patcher = mock.patch.dict(os.environ, {"XDG_STATE_HOME": state.name})
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+    unittest.addModuleCleanup(state.cleanup)
 
 
 class SettingsTests(unittest.TestCase):
@@ -202,6 +213,73 @@ class WallpaperTests(unittest.TestCase):
                 timeout=30,
             )
         self.assertEqual(result.stdout.strip(), "False", result.stderr)
+
+    def test_restore_records_success(self):
+        with tempfile.NamedTemporaryFile(suffix=".png") as image, \
+                mock.patch.object(cli, "load_settings", return_value={
+                    "last_wallpaper": image.name}), \
+                mock.patch.object(cli.shutil, "which", return_value="/usr/bin/xwallpaper"), \
+                mock.patch.object(cli.subprocess, "run") as run, \
+                mock.patch.dict(os.environ, {"DISPLAY": ":0"}):
+            run.return_value.returncode = 0
+            self.assertEqual(app.restore(), 0)
+        ran, error = app.load_restore_record()
+        self.assertIsNone(error)
+        self.assertAlmostEqual(ran, time.time(), delta=60)
+
+    def test_restore_records_why_it_failed(self):
+        with mock.patch.object(cli, "load_settings", return_value={
+                    "last_wallpaper": "/nonexistent/wall.png"}), \
+                mock.patch.object(cli.shutil, "which", return_value="/usr/bin/xwallpaper"), \
+                mock.patch.dict(os.environ, {"DISPLAY": ":0"}):
+            self.assertEqual(app.restore(), 1)
+        self.assertEqual(app.load_restore_record()[1],
+                         "the saved wallpaper no longer exists")
+
+    def test_restore_still_applies_when_the_record_cannot_be_written(self):
+        with tempfile.NamedTemporaryFile(suffix=".png") as image, \
+                mock.patch.object(cli, "load_settings", return_value={
+                    "last_wallpaper": image.name}), \
+                mock.patch.object(cli.shutil, "which", return_value="/usr/bin/xwallpaper"), \
+                mock.patch.object(cli.subprocess, "run") as run, \
+                mock.patch.object(cli, "save_restore_record",
+                                  side_effect=PermissionError("read-only")), \
+                mock.patch.dict(os.environ, {"DISPLAY": ":0"}):
+            run.return_value.returncode = 0
+            self.assertEqual(app.restore(), 0)
+
+    def test_a_malformed_restore_record_reads_as_never_run(self):
+        app.restore_record_path().parent.mkdir(parents=True, exist_ok=True)
+        for content in ("not json", "[]", '{"time": "today"}', '{"time": true}'):
+            app.restore_record_path().write_text(content, encoding="utf-8")
+            self.assertIsNone(app.load_restore_record(), content)
+
+    def test_boot_time_is_read_from_proc_stat(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".stat") as stat:
+            stat.write("cpu  1 2 3\nbtime 1796469318\nprocesses 9\n")
+            stat.flush()
+            self.assertEqual(app.boot_time(stat.name), 1796469318)
+            self.assertIsNone(app.boot_time(stat.name + ".missing"))
+
+
+class RestoreStatusTests(unittest.TestCase):
+    def test_no_record_says_how_to_set_it_up(self):
+        self.assertIn("Add the line", app.Window._restore_status(None, 1000))
+
+    def test_a_restore_before_this_boot_did_not_run_at_this_login(self):
+        self.assertIn("Has not run since this computer started",
+                      app.Window._restore_status((900, None), 1000))
+
+    def test_a_restore_since_boot_shows_when_it_ran(self):
+        ran = datetime(2026, 12, 5, 21, 38).timestamp()
+        self.assertEqual(app.Window._restore_status((ran, None), ran - 60),
+                         "Last restored Sat 5 Dec at 21:38.")
+
+    def test_a_failed_restore_shows_its_error(self):
+        ran = datetime(2026, 12, 5, 21, 38).timestamp()
+        self.assertEqual(
+            app.Window._restore_status((ran, "xwallpaper exited with status 1"), None),
+            "The restore on Sat 5 Dec at 21:38 failed: xwallpaper exited with status 1")
 
 
 class WindowControlTests(unittest.TestCase):

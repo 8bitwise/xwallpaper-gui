@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import time
 
 from .constants import MODES
 
@@ -36,8 +37,37 @@ def load_settings():
         return {}
 
 
+def restore_record_path():
+    configured = os.environ.get("XDG_STATE_HOME")
+    base = Path(configured) if configured else Path.home() / ".local" / "state"
+    return base / "xwallpaper-gui" / "last-restore.json"
+
+
+def save_restore_record(error):
+    """Note when --restore ran, and why it failed if it did."""
+    _write_json(restore_record_path(), {"time": time.time(), "error": error})
+
+
+def load_restore_record():
+    """Return (time, error) for the last --restore, or None if it never ran."""
+    try:
+        value = json.loads(restore_record_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(value, dict):
+        return None
+    ran = value.get("time")
+    if isinstance(ran, bool) or not isinstance(ran, (int, float)):
+        return None
+    error = value.get("error")
+    return ran, error if isinstance(error, str) else None
+
+
 def save_settings(value):
-    target = settings_path()
+    _write_json(settings_path(), value)
+
+
+def _write_json(target, value):
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".tmp")
     temporary.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
